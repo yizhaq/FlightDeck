@@ -30,11 +30,11 @@
 <table>
 <tr>
 <td align="center" width="50%"><img src="images/screen_colorful.png" alt="Colorful"><br><sub>Colorful</sub></td>
-<td align="center" width="50%"><img src="images/screen_clean.png" alt="Clean, 2 panels"><br><sub>Clean, 2 panels</sub></td>
+<td align="center" width="50%"><img src="images/screen_clean.png" alt="Clean, 4 panels"><br><sub>Clean, 4 panels</sub></td>
 </tr>
 <tr>
-<td align="center" width="50%"><img src="images/screen_minimal.png" alt="Minimal"><br><sub>Minimal</sub></td>
-<td align="center" width="50%"><img src="images/screen_clean_4.png" alt="Clean, 4 panels"><br><sub>Clean, 4 panels</sub></td>
+<td align="center" width="50%"><img src="images/screen_minimal.png" alt="Minimal, 2 panels"><br><sub>Minimal, 2 panels</sub></td>
+<td align="center" width="50%"><img src="images/screen_clean_4.png" alt="Clean, black background"><br><sub>Clean, black background</sub></td>
 </tr>
 <tr>
 <td align="center" width="50%"><img src="images/screen_critical.png" alt="Critical battery: flashes red"><br><sub>Critical battery: flashes red</sub></td>
