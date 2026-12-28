@@ -17,7 +17,8 @@
 - **Voltage on demand:** press a switch to hear it (SJ by default)
 - **Panels:** 2 or 4, choose from Engine, Gear, Flaps, Airbrake, Rates, Lights, sensors, flight timer and countdown
 - **Timers:** started by a switch (SH by default). Press to start or stop, hold 2 seconds to reset
-- **Trims:** all six, in percent, laid out like the radio
+- **Trims:** all six, laid out like the radio, with the radio's own values (256 = 25%)
+- **Saved settings:** everything you set is kept after a restart
 - **Three styles:** Colorful, Clean and Minimal
 - **Model picture:** BMP and PNG with transparency, or JPG
 
@@ -85,7 +86,7 @@ Put model pictures in `bitmaps/models/`.
 
 ## Tips
 
-- Set **Trim range** to match your model's trim range (25% by default).
+- Set **Trim range** to match your model's trim range (256 by default, which is 25%).
 - After a battery swap, alerts are armed again once telemetry has been lost for 10 seconds.
 - Levels already passed when you connect are not announced. A critical battery is.
 
