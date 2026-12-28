@@ -3,7 +3,7 @@
 <p align="center">A full screen dashboard widget for <b>FrSky ETHOS</b>: model picture, flight battery, switch states, timers and all six trims on one screen.</p>
 
 <p align="center">
-<a href="https://github.com/yizhaq/FlightDeck/raw/main/FlightDeck_beta.zip"><b>⬇️ Download (beta)</b></a>
+<a href="https://github.com/yizhaq/FlightDeck/releases/download/v0.1-beta/FlightDeck_beta.zip"><b>⬇️ Download (beta)</b></a>
 </p>
 
 <p align="center"><img src="images/flightdeck_modes.png" alt="Colorful, Clean and Minimal styles" width="100%"></p>
@@ -76,7 +76,7 @@
 
 ## Install
 
-1. Download [FlightDeck_beta.zip](https://github.com/yizhaq/FlightDeck/raw/main/FlightDeck_beta.zip), extract it and copy the `FlightDeck` folder to `scripts/` on the radio.
+1. Download [FlightDeck_beta.zip](https://github.com/yizhaq/FlightDeck/releases/download/v0.1-beta/FlightDeck_beta.zip), extract it and copy the `FlightDeck` folder to `scripts/` on the radio.
 2. Restart the radio.
 3. Add a new screen, choose a full screen layout and select **Flight Deck**.
 4. Open the widget settings and set the voltage source (default: ADC2) and cell count.
