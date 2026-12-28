@@ -129,7 +129,7 @@ local function create()
     sig = "", bmp = nil, bmpKey = false,
     nextImage = 0, lastAlarm = 0, done = 0, since = {}, lostAt = nil,
     armed = false, offSince = nil,
-    w = 800, h = 480, trims = {}, areaSig = {}, theme = 6, trimRange = 25, peak = {}, panelCount = 4, fl = { total = 0 }, cd = { total = 0 }, flight = 0,
+    w = 800, h = 480, trims = {}, areaSig = {}, theme = 6, trimRange = 256, peak = {}, panelCount = 4, fl = { total = 0 }, cd = { total = 0 }, flight = 0,
     countTime = 420, trimPos = 1, trimStyle = 2, trimColor = true,
     trimNums = false, trimNames = true, critSpeak = false, critMode = 1, screen = 2, showMin = true, countFile = "", left = 420, expired = false, lastTick = -1, trimObj = {}, nextFind = 0,
   }
@@ -489,15 +489,12 @@ local function wakeup(widget)
     local src = widget.trimObj[i]
     local v, pos, text = call(src, "value"), 0, "--"
     if type(v) == "number" then
-      -- ETHOS gives raw units (1024 = 100%), so a 25% trim reads 256.
-      v = v * 100 / 1024
-      -- full bar = the trim range (25% by default); grows if a trim goes further.
+      -- full bar = the trim range (256 by default); grows if a trim goes further.
       -- Source:maximum() is not used: it does not follow the trim range.
       widget.peak[i] = max(widget.peak[i] or 0, math.abs(v))
       local top = max(widget.trimRange, widget.peak[i])
       pos = max(-1, min(1, v / top))
-      local n = floor(v * 10 + 0.5) / 10
-      text = (n == floor(n) and string.format("%d", floor(n)) or string.format("%.1f", n)) .. "%"
+      text = tostring(floor(v + 0.5))
     end
     widget.trims[i] = { pos = pos, text = text }
   end
@@ -891,7 +888,7 @@ local function paintTrim(widget, trim, label, r)
   if bar then box(r) end
   local x, y, w, h = r[1], r[2], r[3], r[4]
   local color = C_TEXT
-  if widget.trimColor then color = trim.text == "0%" and GREEN or ORANGE end
+  if widget.trimColor then color = trim.text == "0" and GREEN or ORANGE end
   if h > w then
     local lh = 18
     local head = widget.trimNames and lh or 0
@@ -985,10 +982,6 @@ local function paint(widget)
   local panel = MINIMAL and paintMinimalPanel or CLEAN and paintCleanPanel or paintPanel
   for i, id in ipairs(widget.panels) do
     if L[AREAS[i]] then panel(widget, id, L[AREAS[i]]) end
-  end
-  if MINIMAL then
-    lcd.color(C_BORDER)
-    lcd.drawFilledRectangle(8, L.sep, W - 16, 1)
   end
   for i, t in ipairs(TRIMS) do
     paintTrim(widget, widget.trims[i] or { pos = 0, text = "--" }, t.key, L[t.area])
@@ -1088,6 +1081,8 @@ local function configure(widget)
   local function changed()
     widget.bmpKey, widget.nextImage, widget.sig = false, 0, ""
     lcd.invalidate()
+    -- tell ETHOS there is something to save, or a menu change is lost at power off
+    if model and model.dirty then pcall(model.dirty) end
   end
 
   local function bind(t, key)
@@ -1198,10 +1193,9 @@ local function configure(widget)
     yesNo("Change colour off centre", "trimColor")
     yesNo("Show numbers", "trimNums")
     yesNo("Show names", "trimNames")
-    local range = form.addNumberField(form.addLine("Trim range (end of bar)"), nil, 5, 100,
+    form.addNumberField(form.addLine("Trim range (end of bar)"), nil, 128, 1024,
       function() return widget.trimRange end,
       function(v) widget.trimRange, widget.peak = v, {}; changed() end)
-    if range and range.suffix then range:suffix("%") end
   end
 
   local themes = {}
@@ -1289,12 +1283,75 @@ local function readPanelsMD2(widget)
   end
 end
 
+-- Compact format (MD4). ETHOS gives a widget little storage room, so instead
+-- of one entry per setting we write: the version, one short string holding only
+-- what differs from the defaults, and then just the switches / sensors in use.
+local PLAIN = { "cells", "ratio", "offset", "alerts", "lang", "voice", "critFile", "image", "theme",
+                "countTime", "countFile", "customTitle" }
+for _, k in ipairs(MORE) do PLAIN[#PLAIN + 1] = k end
+
+-- every setting as { name in the string, table that holds it, key in that table }
+local function fields(widget)
+  local list = {}
+  for _, k in ipairs(PLAIN) do list[#list + 1] = { k, widget, k } end
+  for i = 1, 4 do list[#list + 1] = { "panel" .. i, widget.panels, i } end
+  for id = 1, TIMER - 1 do
+    local p = widget.presets[id]
+    list[#list + 1] = { "p" .. id, p, "pos" }
+    list[#list + 1] = { "r" .. id, p, "rev" }
+    for j = 1, 3 do list[#list + 1] = { "c" .. id .. "_" .. j, p.colors, j } end
+  end
+  return list
+end
+
+local function sourceSlots(widget)
+  local list = { { "v", widget, "voltSrc" }, { "b", widget, "readSw" } }
+  for id = 1, #widget.presets do list[#list + 1] = { "s" .. id, widget.presets[id], "src" } end
+  return list
+end
+
+local function encode(v)
+  if type(v) == "boolean" then return v and "1" or "0" end
+  return (tostring(v):gsub("[%%;=]", function(c) return string.format("%%%02X", c:byte()) end))
+end
+
+local function readMD4(widget)
+  local data = storage.read("data")
+  if type(data) ~= "string" then return end
+  local saved = {}
+  for k, v in data:gmatch("([^;=]+)=([^;]*)") do saved[k] = v end
+  for _, f in ipairs(fields(widget)) do
+    local name, t, key = f[1], f[2], f[3]
+    local v = saved[name]
+    if v then
+      if type(t[key]) == "boolean" then
+        t[key] = v == "1"
+      elseif type(t[key]) == "number" then
+        t[key] = tonumber(v) or t[key]
+      else
+        t[key] = v:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)
+      end
+    end
+  end
+  local slots = {}
+  for _, f in ipairs(sourceSlots(widget)) do slots[f[1]] = f end
+  for name in (saved.src or ""):gmatch("[^,]+") do
+    local v = storage.read("source")
+    local f = slots[name]
+    if f and (type(v) == "userdata" or type(v) == "table") then f[2][f[3]] = v end
+  end
+end
+
 local function read(widget)
   local version = storage.read("version")
-  if version ~= VERSION and version ~= "MD2" then return end
-  widget.critMode = 0
-  for _, k in ipairs(KEYS) do load(widget, k) end
-  if version == "MD2" then
+  if version ~= "MD4" and version ~= VERSION and version ~= "MD2" then return end
+  if version ~= "MD4" then
+    widget.critMode = 0
+    for _, k in ipairs(KEYS) do load(widget, k) end
+  end
+  if version == "MD4" then
+    readMD4(widget)
+  elseif version == "MD2" then
     readPanelsMD2(widget)
   else
     for i = 1, 4 do load(widget.panels, i) end
@@ -1317,8 +1374,8 @@ local function read(widget)
   end
   if not ({ [2] = 1, [3] = 1, [4] = 1, [6] = 1 })[widget.cells] then widget.cells = 6 end
   if not THEMES[widget.theme] then widget.theme = 6 end
-  if widget.trimRange > 100 then   -- an older version counted in raw units
-    widget.trimRange = floor(widget.trimRange * 100 / 1024 + 0.5)
+  if widget.trimRange <= 100 then   -- an older version counted in percent
+    widget.trimRange = floor(widget.trimRange * 1024 / 100 + 0.5)
   end
   for i = 1, 4 do
     if not PRESETS[widget.panels[i]] then widget.panels[i] = DEFAULT_PANELS[i] end
@@ -1333,25 +1390,24 @@ local function read(widget)
 end
 
 local function write(widget)
-  -- an empty source is stored as false, so that no position is skipped
-  local function save(name, v)
-    if v == nil then v = false end
-    storage.write(name, v)
+  local defaults, parts, used, sources = fields(create()), {}, {}, {}
+  for i, f in ipairs(fields(widget)) do
+    local v = f[2][f[3]]
+    if v ~= nil and v ~= defaults[i][2][defaults[i][3]] then
+      parts[#parts + 1] = f[1] .. "=" .. encode(v)
+    end
   end
-  save("version", VERSION)
-  for _, k in ipairs(KEYS) do save(k, widget[k]) end
-  for i = 1, 4 do save("panel" .. i, widget.panels[i]) end
-  for id = 1, TIMER - 1 do
-    local p = widget.presets[id]
-    for _, k in ipairs(PKEYS) do save("s" .. id .. k, p[k]) end
-    for j = 1, 3 do save("s" .. id .. "col" .. j, p.colors[j]) end
+  for _, f in ipairs(sourceSlots(widget)) do
+    local v = f[2][f[3]]
+    if v ~= nil then
+      used[#used + 1] = f[1]
+      sources[#sources + 1] = v
+    end
   end
-  save("customTitle", widget.customTitle)
-  save("timer", widget.presets[TIMER].src)
-  save("countButton", widget.presets[COUNT].src)
-  save("countTime", widget.countTime)
-  save("countFile", widget.countFile)
-  for _, k in ipairs(MORE) do save(k, widget[k]) end
+  if #used > 0 then parts[#parts + 1] = "src=" .. table.concat(used, ",") end
+  storage.write("version", "MD4")
+  storage.write("data", table.concat(parts, ";"))
+  for _, v in ipairs(sources) do storage.write("source", v) end
 end
 
 local function init()
